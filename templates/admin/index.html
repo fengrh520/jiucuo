@@ -1,0 +1,126 @@
+{% extends "admin/index.html" %}
+{% load i18n static %}
+
+{% block content %}
+<style>
+    .chart-container {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 30px;
+        flex-wrap: wrap;
+    }
+    .chart-box {
+        width: 48%;
+        height: 400px;
+        background: white;
+        padding: 20px;
+        box-shadow: 0 2px 12px 0 rgba(0,0,0,.1);
+        border-radius: 4px;
+        min-width: 300px;
+    }
+    @media (max-width: 768px) {
+        .chart-box {
+            width: 100%;
+            margin-bottom: 20px;
+        }
+    }
+</style>
+
+<!-- Insert Charts before the default dashboard content -->
+<div class="chart-container">
+    <div id="pieChart" class="chart-box"></div>
+    <div id="lineChart" class="chart-box"></div>
+</div>
+
+{{ block.super }}
+
+<!-- Load ECharts -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        var pieChart = echarts.init(document.getElementById('pieChart'));
+        var lineChart = echarts.init(document.getElementById('lineChart'));
+
+        // Show loading
+        pieChart.showLoading();
+        lineChart.showLoading();
+
+        // Fetch data
+        fetch('{% url "admin_chart_data" %}')
+            .then(response => response.json())
+            .then(data => {
+                pieChart.hideLoading();
+                lineChart.hideLoading();
+
+                // 1. Pie Chart Configuration
+                var pieOption = {
+                    title: {
+                        text: '纠错类型分布 (Top 100)',
+                        left: 'center'
+                    },
+                    tooltip: {
+                        trigger: 'item'
+                    },
+                    legend: {
+                        orient: 'vertical',
+                        left: 'left'
+                    },
+                    series: [
+                        {
+                            name: 'Error Type',
+                            type: 'pie',
+                            radius: '50%',
+                            data: data.pie_data,
+                            emphasis: {
+                                itemStyle: {
+                                    shadowBlur: 10,
+                                    shadowOffsetX: 0,
+                                    shadowColor: 'rgba(0, 0, 0, 0.5)'
+                                }
+                            }
+                        }
+                    ]
+                };
+                pieChart.setOption(pieOption);
+
+                // 2. Line Chart Configuration
+                var lineOption = {
+                    title: {
+                        text: '近7天请求趋势',
+                        left: 'center'
+                    },
+                    tooltip: {
+                        trigger: 'axis'
+                    },
+                    xAxis: {
+                        type: 'category',
+                        data: data.line_dates
+                    },
+                    yAxis: {
+                        type: 'value'
+                    },
+                    series: [
+                        {
+                            data: data.line_values,
+                            type: 'line',
+                            smooth: true,
+                            areaStyle: {}
+                        }
+                    ]
+                };
+                lineChart.setOption(lineOption);
+            })
+            .catch(error => {
+                console.error('Error fetching chart data:', error);
+                pieChart.hideLoading();
+                lineChart.hideLoading();
+            });
+
+        // Resize handling
+        window.addEventListener('resize', function() {
+            pieChart.resize();
+            lineChart.resize();
+        });
+    });
+</script>
+{% endblock %}

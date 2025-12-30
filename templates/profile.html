@@ -1,0 +1,148 @@
+{% extends 'base.html' %}
+
+{% block title %}个人中心 - CSC Correction{% endblock %}
+
+{% block content %}
+<div class="row mt-4">
+    <!-- 左侧信息栏 -->
+    <div class="col-md-4">
+        <div class="card shadow">
+            <div class="card-body text-center">
+                {% if user.avatar %}
+                    <img src="{{ user.avatar.url }}" class="rounded-circle mb-3" style="width: 120px; height: 120px; object-fit: cover;">
+                {% else %}
+                    <div class="rounded-circle bg-secondary d-inline-block mb-3 text-white d-flex align-items-center justify-content-center" style="width: 120px; height: 120px; font-size: 40px;">
+                        {{ user.username.0|upper }}
+                    </div>
+                {% endif %}
+                <h4>{{ user.nickname|default:user.username }}</h4>
+                <p class="text-muted">@{{ user.username }}</p>
+                <hr>
+                <div class="text-start">
+                    <p><strong>注册时间:</strong> {{ user.date_joined|date:"Y-m-d" }}</p>
+                    <p><strong>API Key:</strong> <code id="apiKey">{{ user.api_key|default:"未生成" }}</code></p>
+                    {% if not user.api_key %}
+                    <form method="post" action="{% url 'generate_api_key' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-sm btn-outline-primary">生成 API Key</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <!-- 错误分析饼图 -->
+        <div class="card shadow mt-4">
+            <div class="card-header bg-info text-white">错误类型分析</div>
+            <div class="card-body">
+                <div id="errorPieChart" style="width: 100%; height: 250px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧编辑栏 -->
+    <div class="col-md-8">
+        <div class="card shadow">
+            <div class="card-header">
+                <ul class="nav nav-tabs card-header-tabs" id="profileTabs" role="tablist">
+                    <li class="nav-item">
+                        <a class="nav-link active" id="info-tab" data-bs-toggle="tab" href="#info" role="tab">基本信息</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" id="password-tab" data-bs-toggle="tab" href="#password" role="tab">修改密码</a>
+                    </li>
+                </ul>
+            </div>
+            <div class="card-body">
+                <div class="tab-content" id="profileTabsContent">
+                    <!-- 基本信息表单 -->
+                    <div class="tab-pane fade show active" id="info" role="tabpanel">
+                        <form method="post" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_profile">
+                            <div class="mb-3">
+                                <label class="form-label">昵称</label>
+                                <input type="text" name="nickname" class="form-control" value="{{ user.nickname }}">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">头像</label>
+                                <input type="file" name="avatar" class="form-control">
+                            </div>
+                            <button type="submit" class="btn btn-primary">保存修改</button>
+                        </form>
+                    </div>
+                    
+                    <!-- 修改密码表单 -->
+                    <div class="tab-pane fade" id="password" role="tabpanel">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="change_password">
+                            <div class="mb-3">
+                                <label class="form-label">新密码</label>
+                                <input type="password" name="new_password" class="form-control" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">确认密码</label>
+                                <input type="password" name="confirm_password" class="form-control" required>
+                            </div>
+                            <button type="submit" class="btn btn-danger">重置密码</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script>
+    // 初始化饼图
+    var chartDom = document.getElementById('errorPieChart');
+    var myChart = echarts.init(chartDom);
+    var option;
+
+    // 获取统计数据
+    $.get("{% url 'error_stats' %}", function(data) {
+        option = {
+            tooltip: {
+                trigger: 'item'
+            },
+            legend: {
+                top: '5%',
+                left: 'center'
+            },
+            series: [
+                {
+                    name: '错误类型',
+                    type: 'pie',
+                    radius: ['40%', '70%'],
+                    avoidLabelOverlap: false,
+                    itemStyle: {
+                        borderRadius: 10,
+                        borderColor: '#fff',
+                        borderWidth: 2
+                    },
+                    label: {
+                        show: false,
+                        position: 'center'
+                    },
+                    emphasis: {
+                        label: {
+                            show: true,
+                            fontSize: 16,
+                            fontWeight: 'bold'
+                        }
+                    },
+                    labelLine: {
+                        show: false
+                    },
+                    data: data.stats
+                }
+            ]
+        };
+        myChart.setOption(option);
+    });
+</script>
+{% endblock %}

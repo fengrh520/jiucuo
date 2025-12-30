@@ -1,0 +1,102 @@
+中文纠错系统启动步骤与常见问题（Windows）
+
+一、环境准备
+1) 操作系统：Windows 10/11（管理员权限可选）
+2) Python：建议 3.10+（已安装且加入 PATH）
+3) 可选：Git、Chrome/Edge 浏览器
+
+二、创建并启用虚拟环境
+1) 在项目根目录（c:\Users\24761\Desktop\jiucuo333）打开终端
+2) 创建虚拟环境：python -m venv venv
+3) 启用虚拟环境：.\venv\Scripts\activate
+4) 升级 pip：python -m pip install --upgrade pip
+
+三、安装依赖
+方式A（推荐）：如果存在 requirements.txt
+    pip install -r requirements.txt
+方式B（逐项安装）：
+    pip install "Django==5.2.9"
+    pip install simpleui
+    pip install PyPDF2
+    pip install python-docx
+    pip install transformers
+    pip install tensorboard
+    （可选）安装 torch（CPU 版）：
+    pip install torch --index-url https://download.pytorch.org/whl/cpu
+    （可选）安装 pillow（如用户头像使用图片字段）：
+    pip install pillow
+
+说明：
+- ECharts 使用 CDN，无需安装
+- settings.py 已设置 HF_ENDPOINT 镜像，加速模型下载
+
+四、初始化数据库
+1) 生成迁移：python manage.py makemigrations
+2) 应用迁移：python manage.py migrate
+3) 创建超级管理员：python manage.py createsuperuser
+
+五、准备数据与目录
+1) 确认存在可写目录：
+   - media/datasets（上传数据集）
+   - media/models（训练输出与 TensorBoard 日志）
+2) 若不存在请手动创建上述文件夹
+
+六、启动开发服务器
+1) 运行：python manage.py runserver
+2) 访问：
+   - 首页：http://127.0.0.1:8000/
+   - 后台：http://127.0.0.1:8000/admin/
+3) 登录后台后可查看仪表盘与管理功能
+
+七、启动训练监控（TensorBoard）
+方式A（页面触发，推荐）：
+   - 登录系统 → 进入“系统设置” → “训练监控”
+   - 点击“启动服务”，页面内会嵌入 http://localhost:6006
+方式B（手动命令）：
+   .\venv\Scripts\tensorboard.exe --logdir media\models --port 6006 --host 0.0.0.0
+   访问：http://localhost:6006
+
+八、常见问题与解决
+1) CommandError: You must set settings.ALLOWED_HOSTS if DEBUG is False
+   - 本地开发建议：在 csc_project/settings.py 设置 DEBUG=True
+   - 或设置 ALLOWED_HOSTS = ['127.0.0.1', 'localhost']
+2) ModuleNotFoundError: No module named 'docx'
+   - 安装：pip install python-docx
+3) ModuleNotFoundError: No module named 'PyPDF2'
+   - 安装：pip install PyPDF2
+4) 'tensorboard.exe' not found 或启动失败
+   - 安装：pip install tensorboard
+   - 若仍失败，确认 .\venv\Scripts 目录在当前终端可访问
+5) 安装 torch 失败（常见于无 GPU 或网络不佳）
+   - 使用 CPU 轮子索引安装：pip install torch --index-url https://download.pytorch.org/whl/cpu
+   - 或稍后仅使用纠错基础功能（不进行训练）
+6) 端口占用（8000/6006）
+   - 更换端口：python manage.py runserver 0.0.0.0:8001
+7) 数据库锁定或迁移异常
+   - 关闭占用进程；如是 SQLite，删除 db.sqlite3.lock（谨慎操作）
+   - 重新执行：python manage.py migrate
+8) 后台仪表盘图表接口 403
+   - 该接口仅对管理员（staff）开放，请使用超级管理员或设置用户为 staff
+9) 静态资源与生产环境
+   - 生产部署需：DEBUG=False、配置 ALLOWED_HOSTS、执行 python manage.py collectstatic
+   - 建议采用 WSGI/ASGI（gunicorn/uvicorn）并通过 Nginx 反代、开启 HTTPS
+10) 云端增强配置无效或报错
+   - 在“系统设置→云端增强”正确填写 provider/API Key/Secret Key，并勾选启用
+   - 确保不将密钥写入仓库；生产环境使用环境变量或密钥库管理
+
+九、上线建议（简要）
+1) DEBUG=False、ALLOWED_HOSTS 设为你的域名
+2) 使用 Nginx + gunicorn/uvicorn，开启 HTTPS
+3) 数据库使用 MySQL/PostgreSQL，定期备份
+4) 配置日志与监控，限制上传文件大小、设置安全的 CSRF/CORS
+5) 将 TensorBoard 仅限内网或受保护路径访问
+
+十、快速回顾（最短路径）
+1) python -m venv venv && .\venv\Scripts\activate
+2) pip install -r requirements.txt（或逐项安装见上）
+3) python manage.py migrate
+4) python manage.py createsuperuser
+5) python manage.py runserver
+6) 浏览器访问 127.0.0.1:8000（后台 /admin）
+
+如需进一步自动化（批处理/PowerShell 脚本）、品牌主题或生产部署方案，可继续联系我完善。

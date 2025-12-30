@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+    {% load static %}
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}中文智能纠错系统{% endblock %}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        :root {
+            --bg-light: #f5f7fb;
+            --bg-dark: #0b0f19;
+            --card-light: #ffffff;
+            --card-dark: #121826;
+            --text-light: #111827;
+            --text-dark: #e5e7eb;
+            --primary: #3b82f6;
+            --primary-dark: #60a5fa;
+            --accent: #22c55e;
+            --danger: #ef4444;
+            --muted: #6b7280;
+        }
+        body {
+            background: radial-gradient(1200px 600px at 10% -20%, rgba(59,130,246,0.18) 0%, rgba(255,255,255,0) 60%), radial-gradient(1200px 600px at 100% 120%, rgba(34,197,94,0.18) 0%, rgba(255,255,255,0) 60%), var(--bg-light);
+            color: var(--text-light);
+        }
+        body.dark {
+            background: radial-gradient(1200px 600px at 10% -20%, rgba(59,130,246,0.2) 0%, rgba(0,0,0,0) 60%), radial-gradient(1200px 600px at 100% 120%, rgba(34,197,94,0.2) 0%, rgba(0,0,0,0) 60%), var(--bg-dark);
+            color: var(--text-dark);
+        }
+        .navbar {
+            backdrop-filter: saturate(180%) blur(8px);
+            background: rgba(255,255,255,0.75);
+        }
+        body.dark .navbar {
+            background: rgba(18,24,38,0.75);
+        }
+        .navbar-brand { font-weight: 700; color: var(--primary) !important; }
+        .brand-logo { height: 28px; width: auto; vertical-align: middle; }
+        @media (max-width: 576px) { .brand-logo { height: 24px; } }
+        .nav-link { font-weight: 500; }
+        .nav-link.active { color: var(--primary) !important; }
+        .btn-primary {
+            background: linear-gradient(90deg, var(--primary) 0%, #6366f1 100%);
+            border: none;
+            box-shadow: 0 6px 18px rgba(59,130,246,0.3);
+        }
+        .btn-outline-secondary { border-color: #cbd5e1; }
+        .card {
+            border: none;
+            border-radius: 14px;
+            background: var(--card-light);
+            box-shadow: 0 12px 30px rgba(16,24,40,0.06);
+        }
+        body.dark .card {
+            background: var(--card-dark);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+        }
+        .card-header {
+            background: transparent;
+            border: 0;
+        }
+        .form-control {
+            background: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            color: var(--text-light);
+            border-radius: 12px;
+        }
+        .form-control::placeholder { color: #9ca3af; }
+        body.dark .form-control {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: var(--text-dark);
+        }
+        body.dark .form-control::placeholder { color: #94a3b8; }
+        .upload-area {
+            padding: 40px;
+            border-radius: 12px;
+            border: 2px dashed #cbd5e1;
+            background: #f8fafc;
+        }
+        body.dark .upload-area {
+            border-color: #334155;
+            background: #0b1220;
+        }
+        .avatar-small {
+            width: 32px;
+            height: 32px;
+            object-fit: cover;
+            border-radius: 50%;
+        }
+        .avatar-placeholder {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: #6c757d;
+            color: white;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        .glass {
+            background: rgba(255,255,255,0.6);
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+        .badge-subtle {
+            background: #eef2ff;
+            color: #4338ca;
+        }
+        .toast-container {
+            position: fixed;
+            right: 16px;
+            bottom: 16px;
+            z-index: 1080;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg shadow-sm">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="/">
+                <img src="{% static 'img/logo.png' %}" alt="Logo" class="brand-logo">
+                <span>中文纠错系统</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarContent">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item"><a class="nav-link" href="{% url 'index' %}">在线纠错</a></li>
+                    <li class="nav-item"><a class="nav-link" href="{% url 'document' %}">文档纠错</a></li>
+                    <!-- Training moved to submenu/admin per request, but keeping here if user wants easy access or moving to settings? 
+                         User said "Remove 'Model Training & Management' card... move to secondary menu or backend".
+                         Let's keep it in navbar or move to dropdown. Let's move 'Model Training' to dropdown for better organization.
+                    -->
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="moreSettingsDropdown" role="button" data-bs-toggle="dropdown">
+                            更多功能
+                        </a>
+                        <ul class="dropdown-menu">
+                             <li><a class="dropdown-item" href="{% url 'train' %}">模型训练</a></li>
+                             <!-- Add other features here if needed -->
+                        </ul>
+                    </li>
+                </ul>
+                <ul class="navbar-nav ms-auto">
+                    {% if user.is_authenticated %}
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle d-flex align-items-center" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                            {% if user.avatar %}
+                                <img src="{{ user.avatar.url }}" class="avatar-small me-2">
+                            {% else %}
+                                <div class="avatar-placeholder me-2">{{ user.username.0|upper }}</div>
+                            {% endif %}
+                            {{ user.nickname|default:user.username }}
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="{% url 'profile' %}"><i class="bi bi-person"></i> 个人中心</a></li>
+                            <li><a class="dropdown-item" href="{% url 'settings' %}"><i class="bi bi-gear"></i> 系统设置</a></li>
+                            <li><a class="dropdown-item" href="{% url 'train' %}"><i class="bi bi-cpu"></i> 模型管理</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger" href="{% url 'logout' %}"><i class="bi bi-box-arrow-right"></i> 退出登录</a></li>
+                        </ul>
+                    </li>
+                    {% else %}
+                    <li class="nav-item"><a class="nav-link" href="{% url 'login' %}">登录</a></li>
+                    <li class="nav-item"><a class="nav-link btn btn-sm btn-primary text-white ms-2" href="{% url 'register' %}">注册</a></li>
+                    {% endif %}
+                </ul>
+                <div class="ms-3">
+                    <button id="themeToggle" class="btn btn-sm btn-outline-secondary"><i class="bi bi-moon-stars"></i></button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+        
+        {% block content %}{% endblock %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <div id="toastContainer" class="toast-container"></div>
+    <script>
+        function showToast(text, variant) {
+            const id = 't' + Date.now();
+            const bg = variant === 'success' ? 'bg-success text-white' : variant === 'error' ? 'bg-danger text-white' : 'bg-dark text-white';
+            const el = document.createElement('div');
+            el.className = 'toast align-items-center ' + bg;
+            el.id = id;
+            el.role = 'alert';
+            el.innerHTML = '<div class="d-flex"><div class="toast-body">'+ text +'</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>';
+            document.getElementById('toastContainer').appendChild(el);
+            const t = new bootstrap.Toast(el, { delay: 2500 });
+            t.show();
+            el.addEventListener('hidden.bs.toast', () => el.remove());
+        }
+        (function(){
+            const saved = localStorage.getItem('theme');
+            if(saved === 'dark') document.body.classList.add('dark');
+            const toggle = document.getElementById('themeToggle');
+            if(toggle){
+                toggle.addEventListener('click', function(){
+                    document.body.classList.toggle('dark');
+                    localStorage.setItem('theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+                    this.innerHTML = document.body.classList.contains('dark') ? '<i class="bi bi-sun"></i>' : '<i class="bi bi-moon-stars"></i>';
+                });
+                toggle.innerHTML = document.body.classList.contains('dark') ? '<i class="bi bi-sun"></i>' : '<i class="bi bi-moon-stars"></i>';
+            }
+        })();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

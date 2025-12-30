@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+
+{% block title %}系统设置 - 中文智能纠错系统{% endblock %}
+
+{% block content %}
+<div class="row mt-4">
+    <div class="col-md-3">
+        <div class="list-group">
+            <a href="#dictionary" class="list-group-item list-group-item-action active" data-bs-toggle="list">自定义词典</a>
+            <a href="#cloud" class="list-group-item list-group-item-action" data-bs-toggle="list">云端增强</a>
+            <a href="#monitoring" class="list-group-item list-group-item-action" data-bs-toggle="list">训练监控</a>
+        </div>
+    </div>
+    
+    <div class="col-md-9">
+        <div class="tab-content">
+            <!-- 自定义词典面板 -->
+            <div class="tab-pane fade show active" id="dictionary">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>自定义词典</span>
+                        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addDictModal">添加规则</button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>词组/短语</th>
+                                        <th>动作</th>
+                                        <th>创建时间</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for item in dictionaries %}
+                                    <tr>
+                                        <td>{{ item.phrase }}</td>
+                                        <td>
+                                            <span class="badge bg-secondary">{{ item.action_type }}</span>
+                                        </td>
+                                        <td>{{ item.created_at|date:"Y-m-d" }}</td>
+                                        <td>
+                                            <form method="post" action="{% url 'delete_dict' item.id %}" style="display:inline;">
+                                                {% csrf_token %}
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">删除</button>
+                                            </form>
+                                        </td>
+                                    </tr>
+                                    {% empty %}
+                                    <tr>
+                                        <td colspan="4" class="text-center text-muted">暂无自定义规则</td>
+                                    </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 云端增强面板 -->
+            <div class="tab-pane fade" id="cloud">
+                <div class="card">
+                    <div class="card-header">
+                        云端增强设置
+                    </div>
+                    <div class="card-body">
+                        <form method="post" action="{% url 'update_cloud_config' %}">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <label class="form-label">API Provider</label>
+                                <select name="provider" class="form-select">
+                                    <option value="baidu" {% if cloud_config.provider == 'baidu' %}selected{% endif %}>百度 AI 开放平台</option>
+                                    <option value="tencent" {% if cloud_config.provider == 'tencent' %}selected{% endif %}>腾讯云 NLP</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">API Key</label>
+                                <input type="password" name="api_key" class="form-control" value="{{ cloud_config.api_key }}">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Secret Key</label>
+                                <input type="password" name="secret_key" class="form-control" value="{{ cloud_config.secret_key }}">
+                            </div>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" name="is_enabled" id="cloudEnabled" {% if cloud_config.is_enabled %}checked{% endif %}>
+                                <label class="form-check-label" for="cloudEnabled">启用云端增强 (cloud_api_enabled)</label>
+                            </div>
+                            <button type="submit" class="btn btn-primary">保存配置</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TensorBoard Panel -->
+            <div class="tab-pane fade" id="monitoring">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>模型训练监控</span>
+                        <button class="btn btn-sm btn-primary" onclick="launchTensorBoard()">启动服务</button>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="ratio ratio-16x9">
+                            <iframe src="http://localhost:6006" id="tbFrame" style="border:0;" allowfullscreen></iframe>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Add Dictionary Modal -->
+<div class="modal fade" id="addDictModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加新规则</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post" action="{% url 'add_dict' %}">
+                <div class="modal-body">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">词组/短语</label>
+                        <input type="text" name="phrase" class="form-control" placeholder="例如：PyTorch" required>
+                        <div class="form-text">输入不希望被修改的专业术语或固定搭配。</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">动作类型</label>
+                        <select name="action_type" class="form-select">
+                            <option value="ignore">忽略 (白名单 - 保持原样)</option>
+                            <!-- Future: <option value="force">强制纠错 (Force)</option> -->
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function launchTensorBoard() {
+    fetch('{% url "launch_tensorboard" %}')
+        .then(response => response.json())
+        .then(data => {
+            if(data.status === 'started' || data.status === 'running') {
+                document.getElementById('tbFrame').src = data.url;
+                showToast('TensorBoard 服务已就绪！', 'success');
+            } else {
+                showToast('启动失败: ' + data.message, 'error');
+            }
+        })
+        .catch(err => showToast('请求失败', 'error'));
+}
+</script>
+{% endblock %}

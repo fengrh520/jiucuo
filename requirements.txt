@@ -1,0 +1,8 @@
+Django==5.2.9
+gunicorn
+django-simpleui
+PyPDF2
+python-docx
+transformers
+tensorboard
+pillow

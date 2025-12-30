@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+
+{% block title %}登录 - CSC Correction{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-4">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white text-center">
+                <h4>登录</h4>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="username" class="form-label">用户名</label>
+                        <input type="text" name="username" class="form-control" id="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="password" class="form-label">密码</label>
+                        <input type="password" name="password" class="form-control" id="password" required>
+                    </div>
+                    {% if form.errors %}
+                    <div class="alert alert-danger">
+                        用户名或密码错误。
+                    </div>
+                    {% endif %}
+                    <button type="submit" class="btn btn-primary w-100">登录</button>
+                </form>
+            </div>
+            <div class="card-footer text-center">
+                <small>没有账号？ <a href="{% url 'register' %}">立即注册</a></small>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

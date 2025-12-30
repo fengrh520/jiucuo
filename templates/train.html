@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+{% block title %}模型训练 - 中文智能纠错系统{% endblock %}
+{% block content %}
+<ul class="nav nav-tabs mb-3" id="trainTabs" role="tablist">
+    <li class="nav-item">
+        <a class="nav-link active" id="train-tab" data-bs-toggle="tab" href="#train" role="tab">模型训练</a>
+    </li>
+    <li class="nav-item">
+        <a class="nav-link" id="monitor-tab" data-bs-toggle="tab" href="#monitor" role="tab">训练监控</a>
+    </li>
+</ul>
+
+<div class="tab-content">
+    <!-- Training Tab -->
+    <div class="tab-pane fade show active" id="train" role="tabpanel">
+        <div class="row">
+            <div class="col-md-4">
+                <div class="card">
+                    <div class="card-header">训练新模型</div>
+                    <div class="card-body">
+                        <form id="trainForm" enctype="multipart/form-data">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <label class="form-label">模型名称</label>
+                                <input type="text" name="model_name" class="form-control" placeholder="My Model" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">版本号</label>
+                                <input type="text" name="version" class="form-control" placeholder="v1.0" value="v1.0">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">数据集 (JSON/TSV)</label>
+                                <input type="file" name="dataset_file" class="form-control" required>
+                                <small class="text-muted">格式: JSON 数组 或 TSV (src \t trg)</small>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">训练轮数 (Epochs)</label>
+                                <input type="number" name="epochs" value="3" class="form-control">
+                            </div>
+                            {% if user.is_authenticated %}
+                            <button type="submit" class="btn btn-primary w-100">开始训练</button>
+                            {% else %}
+                            <a href="{% url 'login' %}" class="btn btn-secondary w-100">请先登录</a>
+                            {% endif %}
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8">
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <span>训练日志</span>
+                        <span id="statusBadge" class="badge bg-secondary">空闲</span>
+                    </div>
+                    <div class="card-body" id="logConsole" style="font-family: monospace; height: 500px; overflow-y: auto; background: #0b1220; color: #a7f3d0;">
+                        等待开始...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- TensorBoard Tab -->
+    <div class="tab-pane fade" id="monitor" role="tabpanel">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>监控可视化</span>
+                <button id="btnLaunchTB" class="btn btn-sm btn-primary">启动监控</button>
+            </div>
+            <div class="card-body p-0">
+                <div id="tbContainer" style="height: 600px; display: flex; align-items: center; justify-content: center; background: #f8f9fa;">
+                    <p class="text-muted">点击上方按钮启动</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let logInterval;
+let modelId = null;
+
+$('#trainForm').submit(function(e){
+    e.preventDefault();
+    let formData = new FormData(this);
+    $('#statusBadge').removeClass('bg-secondary').addClass('bg-success').text('训练中');
+    
+    $.ajax({
+        url: "{% url 'train' %}",
+        type: 'POST',
+        data: formData,
+        processData: false,
+        contentType: false,
+        success: function(data){
+            if(data.status === 'started'){
+                modelId = data.model_id;
+                $('#logConsole').text('训练已启动...');
+                showToast('训练已启动', 'success');
+                startPolling();
+            } else {
+                showToast(data.message || '启动失败', 'error');
+                $('#statusBadge').removeClass('bg-success').addClass('bg-danger').text('错误');
+            }
+        },
+        error: function(){
+            showToast('启动训练出错', 'error');
+            $('#statusBadge').removeClass('bg-success').addClass('bg-danger').text('错误');
+        }
+    });
+});
+
+function startPolling(){
+    if(logInterval) clearInterval(logInterval);
+    logInterval = setInterval(function(){
+        if(!modelId) return;
+        $.get(`/core/get_log/${modelId}/`, function(data){
+            if(data.logs){
+                $('#logConsole').html(data.logs.join('<br>'));
+                let d = $('#logConsole');
+                d.scrollTop(d.prop("scrollHeight"));
+                
+                // Check if finished
+                if(data.logs.some(line => line.includes("Training Completed Successfully"))){
+                    clearInterval(logInterval);
+                    $('#statusBadge').removeClass('bg-success').addClass('bg-primary').text('已完成');
+                    showToast('训练完成', 'success');
+                }
+            }
+        });
+    }, 2000);
+}
+
+// TensorBoard Logic
+$('#btnLaunchTB').click(function(){
+    let btn = $(this);
+    btn.prop('disabled', true).text('Launching...');
+    
+    $.get("{% url 'launch_tensorboard' %}", function(data){
+        if(data.status === 'started' || data.status === 'running'){
+            $('#tbContainer').html(`<iframe src="${data.url}" style="width:100%; height:100%; border:none;"></iframe>`);
+            btn.text('运行中');
+            showToast('监控已启动', 'success');
+        } else {
+            showToast('启动失败: ' + data.message, 'error');
+            btn.prop('disabled', false).text('启动监控');
+        }
+    }).fail(function(){
+        showToast('服务器错误', 'error');
+        btn.prop('disabled', false).text('启动监控');
+    });
+});
+</script>
+{% endblock %}
